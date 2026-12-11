@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกม AR วัฏจักรของสารในธรรมชาติ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Kanit & Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            overflow-x: hidden;
+            background-color: #0f172a;
+            color: #f8fafc;
+            touch-action: manipulation;
+        }
+
+        /* AR Camera Background Layer */
+        #camera-feed {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            z-index: -2;
+            filter: brightness(0.75) contrast(1.05);
+        }
+
+        /* Fallback Simulated Nature Gradient Background */
+        #fallback-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, #064e3b 0%, #0f766e 45%, #1e3a8a 100%);
+            z-index: -3;
+        }
+
+        /* Glassmorphism AR HUD Cards */
+        .ar-glass {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+        }
+
+        .ar-glass-light {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        /* Floating AR Animation */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+        }
+        .animate-float {
+            animation: float 4s ease-in-out infinite;
+        }
+
+        /* AR Scanning Line */
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            15% { opacity: 0.7; }
+            85% { opacity: 0.7; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .scan-line {
+            position: fixed;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #34d399, #38bdf8, transparent);
+            box-shadow: 0 0 15px #34d399;
+            z-index: -1;
+            animation: scan 5s linear infinite;
+            pointer-events: none;
+        }
+
+        /* AR Corner Brackets */
+        .ar-bracket {
+            position: fixed;
+            width: 30px;
+            height: 30px;
+            border-color: rgba(52, 211, 153, 0.7);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Option Button Press Effect */
+        .option-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .option-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Timer Pulse when low */
+        @keyframes pulse-red {
+            0%, 100% { transform: scale(1); color: #f87171; }
+            50% { transform: scale(1.1); color: #ef4444; }
+        }
+        .timer-low {
+            animation: pulse-red 0.8s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-6">
+
+    <!-- Background Layers (AR Camera + Fallback + Scan Effect) -->
+    <div id="fallback-bg"></div>
+    <video id="camera-feed" autoplay playsinline muted></video>
+    <div class="scan-line"></div>
+
+    <!-- AR Corner Brackets -->
+    <div class="ar-bracket top-3 left-3 border-t-2 border-l-2 rounded-tl-lg"></div>
+    <div class="ar-bracket top-3 right-3 border-t-2 border-r-2 rounded-tr-lg"></div>
+    <div class="ar-bracket bottom-3 left-3 border-b-2 border-l-2 rounded-bl-lg"></div>
+    <div class="ar-bracket bottom-3 right-3 border-b-2 border-r-2 rounded-br-lg"></div>
+
+    <!-- Floating Decorative AR Icons -->
+    <div id="ar-floating-elements" class="fixed inset-0 pointer-events-none overflow-hidden z-[-1] opacity-40">
+        <div class="absolute top-12 left-6 text-4xl animate-float" style="animation-delay: 0s;">💧</div>
+        <div class="absolute top-28 right-8 text-4xl animate-float" style="animation-delay: 1s;">🌿</div>
+        <div class="absolute bottom-24 left-10 text-4xl animate-float" style="animation-delay: 2s;">☁️</div>
+        <div class="absolute bottom-36 right-12 text-4xl animate-float" style="animation-delay: 1.5s;">🌍</div>
+    </div>
+
+    <!-- Top Navigation / AR Status Bar -->
+    <header class="w-full max-w-3xl mx-auto flex items-center justify-between gap-2 mb-3 z-10">
+        <div class="flex items-center gap-2 ar-glass px-3 py-1.5 rounded-full">
+            <span class="relative flex h-3 w-3">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span id="cam-status-dot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+            </span>
+            <span id="cam-status-text" class="text-xs sm:text-sm font-medium text-emerald-300">AR Ready</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="toggle-cam-btn" onclick="toggleCamera()" class="ar-glass hover:bg-white/20 px-3 py-1.5 rounded-full text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer">
+                <span>📷</span> <span id="toggle-cam-label">เปิดกล้อง AR</span>
+            </button>
+            <button id="toggle-sound-btn" onclick="toggleSound()" class="ar-glass hover:bg-white/20 p-1.5 px-2.5 rounded-full text-sm transition cursor-pointer" title="เปิด/ปิดเสียง">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-3xl mx-auto flex-grow flex flex-col justify-center z-10">
+
+        <!-- 1. START SCREEN -->
+        <section id="start-screen" class="ar-glass rounded-3xl p-6 sm:p-10 text-center space-y-6">
+            <div class="inline-block p-4 rounded-full bg-gradient-to-br from-emerald-400/30 to-sky-500/30 border border-white/20 animate-float">
+                <span class="text-6xl">♻️</span>
+            </div>
+            <div>
+                <h1 class="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-emerald-300 via-teal-200 to-sky-300 bg-clip-text text-transparent">
+                    เกม AR วัฏจักรของสารในธรรมชาติ
+                </h1>
+                <p class="text-slate-300 mt-2 text-sm sm:text-base">
+                    ทดสอบความรู้จากบทที่ 2: สิ่งมีชีวิตและกระบวนการดำรงชีวิต (20 ข้อ)
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
+                <div class="ar-glass-light p-3 rounded-2xl">
+                    <div class="text-xl mb-1">🎯</div>
+                    <div class="text-xs text-slate-300">จำนวนข้อสอบ</div>
+                    <div class="font-semibold text-emerald-300">20 ข้อ (4 ตัวเลือก)</div>
+                </div>
+                <div class="ar-glass-light p-3 rounded-2xl">
+                    <div class="text-xl mb-1">📈</div>
+                    <div class="text-xs text-slate-300">ระดับความยาก</div>
+                    <div class="font-semibold text-amber-300">ง่าย ➜ ยาก</div>
+                </div>
+                <div class="ar-glass-light p-3 rounded-2xl">
+                    <div class="text-xl mb-1">⏱️</div>
+                    <div class="text-xs text-slate-300">จับเวลา</div>
+                    <div class="font-semibold text-sky-300">ข้อละ 1 นาที</div>
+                </div>
+                <div class="ar-glass-light p-3 rounded-2xl">
+                    <div class="text-xl mb-1">🔥</div>
+                    <div class="text-xs text-slate-300">คะแนนพิเศษ</div>
+                    <div class="font-semibold text-rose-300">โบนัสความเร็ว & Combo</div>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button onclick="startGame()" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold text-lg shadow-lg shadow-emerald-500/30 transform transition hover:-translate-y-1 active:scale-95 cursor-pointer">
+                    🚀 เริ่มทำข้อสอบ AR
+                </button>
+                <p class="text-xs text-slate-400 mt-3">*ข้อสอบและตัวเลือกจะถูกสลับใหม่ทุกครั้งที่เริ่มเล่น</p>
+            </div>
+        </section>
+
+        <!-- 2. QUIZ SCREEN -->
+        <section id="quiz-screen" class="hidden space-y-4">
+            <!-- Status HUD -->
+            <div class="ar-glass rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="text-center">
+                        <div class="text-[11px] text-slate-400 uppercase">ข้อที่</div>
+                        <div class="font-bold text-lg text-white"><span id="current-q-num">1</span>/20</div>
+                    </div>
+                    <div class="h-8 w-px bg-white/20"></div>
+                    <div>
+                        <span id="difficulty-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                            ระดับง่าย
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Timer -->
+                <div class="flex items-center gap-2 bg-slate-900/60 px-4 py-1.5 rounded-full border border-white/10">
+                    <span class="text-lg">⏱️</span>
+                    <span id="timer-display" class="font-bold text-xl tabular-nums text-sky-300">60</span>
+                    <span class="text-xs text-slate-400">วิ</span>
+                </div>
+
+                <!-- Score & Streak -->
+                <div class="flex items-center gap-3">
+                    <div id="streak-badge" class="hidden items-center gap-1 text-amber-300 font-bold text-sm bg-amber-500/20 px-2.5 py-1 rounded-full border border-amber-400/30">
+                        <span>🔥</span> <span id="streak-count">0</span>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[11px] text-slate-400">คะแนน</div>
+                        <div id="score-display" class="font-bold text-lg text-emerald-300 tabular-nums">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-300" style="width: 5%;"></div>
+            </div>
+
+            <!-- Question Card -->
+            <div class="ar-glass rounded-3xl p-5 sm:p-8 space-y-5 relative overflow-hidden">
+                <!-- Category Tag & AR Icon -->
+                <div class="flex items-center justify-between">
+                    <span id="topic-tag" class="text-xs font-medium text-sky-300 bg-sky-500/15 px-3 py-1 rounded-full border border-sky-400/30">
+                        วัฏจักรของสาร
+                    </span>
+                    <span id="question-ar-icon" class="text-3xl animate-float">💧</span>
+                </div>
+
+                <!-- Question Text -->
+                <h2 id="question-text" class="text-lg sm:text-2xl font-semibold text-white leading-relaxed">
+                    กำลังโหลดคำถาม...
+                </h2>
+
+                <!-- Options Grid -->
+                <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <!-- Buttons injected by JS -->
+                </div>
+
+                <!-- Feedback & Bonus Banner -->
+                <div id="feedback-box" class="hidden rounded-2xl p-4 border text-sm sm:text-base space-y-1 transition-all">
+                    <div class="flex items-center justify-between font-bold">
+                        <span id="feedback-title">คำตอบถูกต้อง!</span>
+                        <span id="feedback-points" class="text-amber-300">+100 คะแนน</span>
+                    </div>
+                    <p id="feedback-explanation" class="text-slate-200 font-light text-xs sm:text-sm"></p>
+                </div>
+
+                <!-- Next Button -->
+                <div id="next-btn-container" class="hidden pt-2 flex justify-end">
+                    <button onclick="nextQuestion()" class="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-semibold shadow-lg transition cursor-pointer">
+                        ข้อถัดไป ➜
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. RESULT SUMMARY SCREEN -->
+        <section id="result-screen" class="hidden ar-glass rounded-3xl p-6 sm:p-10 text-center space-y-6">
+            <div class="space-y-2">
+                <div id="result-emoji" class="text-6xl animate-float">🏆</div>
+                <h2 class="text-3xl font-bold text-white">สรุปผลการทดสอบ AR</h2>
+                <p id="result-rank" class="text-lg font-medium text-emerald-300">ยอดเยี่ยมมาก! ผู้เชี่ยวชาญด้านระบบนิเวศ</p>
+            </div>
+
+            <!-- Score Breakdown Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="ar-glass-light p-4 rounded-2xl">
+                    <div class="text-xs text-slate-300">คะแนนรวม</div>
+                    <div id="final-total-score" class="text-2xl sm:text-3xl font-bold text-emerald-300 mt-1">0</div>
+                </div>
+                <div class="ar-glass-light p-4 rounded-2xl">
+                    <div class="text-xs text-slate-300">ตอบถูก</div>
+                    <div class="text-2xl sm:text-3xl font-bold text-sky-300 mt-1"><span id="final-correct">0</span>/20</div>
+                </div>
+                <div class="ar-glass-light p-4 rounded-2xl">
+                    <div class="text-xs text-slate-300">คะแนนโบนัส</div>
+                    <div id="final-bonus-score" class="text-2xl sm:text-3xl font-bold text-amber-300 mt-1">0</div>
+                </div>
+                <div class="ar-glass-light p-4 rounded-2xl">
+                    <div class="text-xs text-slate-300">เวลาที่ใช้รวม</div>
+                    <div id="final-time-used" class="text-xl sm:text-2xl font-bold text-rose-300 mt-2">00:00</div>
+                </div>
+            </div>
+
+            <!-- Review Accuracy Bar -->
+            <div class="ar-glass-light p-4 rounded-2xl text-left space-y-2">
+                <div class="flex justify-between text-sm">
+                    <span class="text-slate-300">ความแม่นยำในการทำข้อสอบ</span>
+                    <span id="final-accuracy" class="font-bold text-emerald-300">0%</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="final-accuracy-bar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all duration-700" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-center gap-3 pt-2">
+                <button onclick="startGame()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold shadow-lg transition cursor-pointer">
+                    🔄 สอบใหม่อีกครั้ง (สลับข้อใหม่)
+                </button>
+                <button onclick="toggleReviewModal(true)" class="px-8 py-3.5 rounded-2xl ar-glass-light hover:bg-white/20 text-white font-semibold transition cursor-pointer">
+                    📋 ดูเฉลยย้อนหลัง
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Review Modal -->
+    <div id="review-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="ar-glass rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-4 sm:p-6 border-b border-white/10 flex items-center justify-between">
+                <h3 class="text-xl font-bold text-white">📋 สรุปคำตอบและเฉลย</h3>
+                <button onclick="toggleReviewModal(false)" class="p-2 hover:bg-white/10 rounded-full text-slate-300 hover:text-white cursor-pointer">✕</button>
+            </div>
+            <div id="review-list" class="p-4 sm:p-6 overflow-y-auto space-y-3 text-sm">
+                <!-- Review items injected here -->
+            </div>
+            <div class="p-4 border-t border-white/10 text-right">
+                <button onclick="toggleReviewModal(false)" class="px-6 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-semibold cursor-pointer">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="w-full max-w-3xl mx-auto text-center text-[11px] text-slate-300/70 mt-4 z-10">
+        เกมการศึกษา AR จากเนื้อหา 2.7 วัฏจักรของสารในธรรมชาติ และ 2.8 ผลกระทบของมนุษย์ต่อสิ่งมีชีวิตและสิ่งแวดล้อม
+    </footer>
+
+    <script>
+        // ============================================================
+        // 1. คลังข้อสอบ 20 ข้อ แบ่งตามระดับความยาก (อ้างอิงจากใบสรุปที่แนบ)
+        // ============================================================
+        const questionBank = [
+            // --- ระดับง่าย (Easy: 7 ข้อ) ---
+            {
+                difficulty: 1,
+                topic: "2.7 วัฏจักรของสารในธรรมชาติ",
+                icon: "♻️",
+                question: "แนวคิดหลักข้อใดถูกต้องเกี่ยวกับ 'สารในธรรมชาติ'?",
+                options: [
+                    "ไม่สูญหาย แต่หมุนเวียนและเปลี่ยนรูปแบบไปมา",
+                    "ค่อยๆ สูญหายไปเมื่อสิ่งมีชีวิตนำไปใช้",
+                    "ถูกสร้างขึ้นใหม่ได้ตลอดเวลาโดยไม่เปลี่ยนรูป",
+                    "หมุนเวียนเฉพาะในสิ่งมีชีวิตเท่านั้น"
+                ],
+                answer: 0,
+                explanation: "สารในธรรมชาติจะไม่สูญหายไปไหน แต่จะหมุนเวียนและเปลี่ยนรูปแบบไปมาระหว่างสิ่งมีชีวิตกับสิ่งแวดล้อมเพื่อให้สิ่งมีชีวิตนำกลับมาใช้ได้อีก"
+            },
+            {
+                difficulty: 1,
+                topic: "2.7.1 วัฏจักรของน้ำ",
+                icon: "☀️",
+                question: "กระบวนการใดที่ทำให้น้ำจากทะเลหรือแหล่งน้ำกลับขึ้นไปบนท้องฟ้า?",
+                options: [
+                    "การระเหย",
+                    "การควบแน่น",
+                    "การตกของน้ำฟ้า",
+                    "การไหลกลับและการซึม"
+                ],
+                answer: 0,
+                explanation: "การระเหย (Evaporation) คือกระบวนการที่ความร้อนจากดวงอาทิตย์เปลี่ยนน้ำให้กลายเป็นไอน้ำลอยขึ้นสู่ท้องฟ้า"
+            },
+            {
+                difficulty: 1,
+                topic: "2.7.1 วัฏจักรของน้ำ",
+                icon: "☁️",
+                question: "ในวัฏจักรของน้ำ กระบวนการ 'การควบแน่น' ทำให้เกิดสิ่งใด?",
+                options: [
+                    "ก้อนเมฆ",
+                    "น้ำใต้ดิน",
+                    "แม่น้ำลำคลอง",
+                    "ไอน้ำลอยขึ้นฟ้า"
+                ],
+                answer: 0,
+                explanation: "เมื่อไอน้ำลอยสูงขึ้นและเจอความเย็น จะเกิดการควบแน่น (Condensation) รวมตัวกันเป็นละอองน้ำเล็กๆ หรือก้อนเมฆ"
+            },
+            {
+                difficulty: 1,
+                topic: "2.7.2 วัฏจักรของคาร์บอน",
+                icon: "🌿",
+                question: "พืชดึงแก๊สคาร์บอนไดออกไซด์ (CO₂) ออกจากอากาศเพื่อนำไปใช้ในกระบวนการใด?",
+                options: [
+                    "การสังเคราะห์ด้วยแสง",
+                    "การหายใจ",
+                    "การย่อยสลาย",
+                    "การคายน้ำ"
+                ],
+                answer: 0,
+                explanation: "พืชใช้แก๊ส CO₂ ในกระบวนการสังเคราะห์ด้วยแสงเพื่อสร้างอาหารและปล่อยออกซิเจนออกมา"
+            },
+            {
+                difficulty: 1,
+                topic: "2.8.1 มลพิษ",
+                icon: "🏭",
+                question: "มลพิษทางอากาศส่งผลกระทบโดยตรงต่อร่างกายมนุษย์ในด้านใด?",
+                options: [
+                    "โรคทางเดินหายใจ",
+                    "โรคกระดูกพรุน",
+                    "พืชเจริญเติบโตไม่ดี",
+                    "สิ่งมีชีวิตในน้ำตาย"
+                ],
+                answer: 0,
+                explanation: "มลพิษอากาศ เช่น ฝุ่นควันและแก๊สพิษ ส่งผลโดยตรงต่อระบบทางเดินหายใจของมนุษย์"
+            },
+            {
+                difficulty: 1,
+                topic: "2.8.3 การอนุรักษ์",
+                icon: "🗑️",
+                question: "หลักการ 'Reduce' ในการอนุรักษ์ทรัพยากรอย่างยั่งยืนหมายถึงข้อใด?",
+                options: [
+                    "ลดการใช้",
+                    "ใช้ซ้ำ",
+                    "นำกลับมาใช้ใหม่",
+                    "ทิ้งให้ถูกที่"
+                ],
+                answer: 0,
+                explanation: "หลัก 3R ได้แก่ Reduce = ลดการใช้, Reuse = ใช้ซ้ำ และ Recycle = นำกลับมาใช้ใหม่"
+            },
+            {
+                difficulty: 1,
+                topic: "2.8.3 การอนุรักษ์",
+                icon: "🔄",
+                question: "การนำขวดพลาสติกที่ใช้งานแล้วไปแปรรูปเป็นผลิตภัณฑ์ใหม่ ตรงกับหลักการใด?",
+                options: [
+                    "Recycle (นำกลับมาใช้ใหม่)",
+                    "Reduce (ลดการใช้)",
+                    "Reuse (ใช้ซ้ำ)",
+                    "Repair (ซ่อมแซม)"
+                ],
+                answer: 0,
+                explanation: "Recycle คือการนำวัสดุที่ใช้แล้วเข้าสู่กระบวนการแปรรูปเพื่อนำกลับมาใช้ใหม่"
+            },
+
+            // --- ระดับปานกลาง (Medium: 7 ข้อ) ---
+            {
+                difficulty: 2,
+                topic: "2.7 วัฏจักรของสารในธรรมชาติ",
+                icon: "⚖️",
+                question: "หากวัฏจักรของสารใดในธรรมชาติเกิด 'ความผิดปกติ' จะส่งผลอย่างไร?",
+                options: [
+                    "ระบบนิเวศเสียสมดุล",
+                    "สิ่งมีชีวิตมีจำนวนเพิ่มขึ้นทั้งหมด",
+                    "อุณหภูมิโลกคงที่ตลอดไป",
+                    "สารนั้นจะเปลี่ยนเป็นพลังงานสะอาด"
+                ],
+                answer: 0,
+                explanation: "วัฏจักรของสารเชื่อมโยงสิ่งมีชีวิตและสิ่งแวดล้อมเข้าด้วยกัน หากวัฏจักรใดผิดปกติจะทำให้ระบบนิเวศเสียสมดุล"
+            },
+            {
+                difficulty: 2,
+                topic: "2.7.1 วัฏจักรของน้ำ",
+                icon: "💧",
+                question: "ข้อใดไม่ใช่ความสำคัญของวัฏจักรของน้ำ?",
+                options: [
+                    "เพิ่มปริมาณแก๊สเรือนกระจกในอากาศ",
+                    "ทำให้มีน้ำใช้อย่างต่อเนื่อง",
+                    "ช่วยควบคุมอุณหภูมิโลก",
+                    "หล่อเลี้ยงสิ่งมีชีวิตทุกชนิด"
+                ],
+                answer: 0,
+                explanation: "วัฏจักรของน้ำช่วยให้มีน้ำใช้ต่อเนื่อง ควบคุมอุณหภูมิโลก และหล่อเลี้ยงสิ่งมีชีวิต ไม่ได้ทำให้แก๊สเรือนกระจกเพิ่มขึ้น"
+            },
+            {
+                difficulty: 2,
+                topic: "2.7.2 วัฏจักรของคาร์บอน",
+                icon: "🔥",
+                question: "กิจกรรมใดของมนุษย์ที่ทำให้ปริมาณ CO₂ ในบรรยากาศเพิ่มขึ้นมากที่สุด?",
+                options: [
+                    "การเผาไหม้เชื้อเพลิงฟอสซิล",
+                    "การปลูกป่าทดแทน",
+                    "การใช้พลังงานแสงอาทิตย์",
+                    "การประหยัดน้ำและไฟฟ้า"
+                ],
+                answer: 0,
+                explanation: "การเผาไหม้เชื้อเพลิงฟอสซิล เช่น ถ่านหิน น้ำมัน และก๊าซธรรมชาติ ปล่อย CO₂ สู่ชั้นบรรยากาศในปริมาณมาก"
+            },
+            {
+                difficulty: 2,
+                topic: "2.7.2 วัฏจักรของคาร์บอน",
+                icon: "🌍",
+                question: "วัฏจักรคาร์บอนมีความเกี่ยวข้องโดยตรงกับปัญหาสิ่งแวดล้อมข้อใด?",
+                options: [
+                    "ภาวะโลกร้อน",
+                    "แผ่นดินไหว",
+                    "สึนามิ",
+                    "ดินถล่ม"
+                ],
+                answer: 0,
+                explanation: "วัฏจักรคาร์บอนช่วยรักษาสมดุลแก๊สในบรรยากาศและควบคุมอุณหภูมิโลก จึงเกี่ยวข้องโดยตรงกับภาวะโลกร้อน"
+            },
+            {
+                difficulty: 2,
+                topic: "2.8.1 มลพิษ",
+                icon: "🌱",
+                question: "ข้อใดจับคู่ประเภทมลพิษกับผลกระทบได้ถูกต้องที่สุด?",
+                options: [
+                    "มลพิษดิน → พืชเจริญเติบโตไม่ดี",
+                    "มลพิษน้ำ → โรคทางเดินหายใจ",
+                    "มลพิษอากาศ → สิ่งมีชีวิตในน้ำตาย",
+                    "มลพิษดิน → น้ำแข็งขั้วโลกละลาย"
+                ],
+                answer: 0,
+                explanation: "มลพิษดินทำให้ดินเสื่อมคุณภาพ พืชเจริญเติบโตไม่ดี มลพิษน้ำทำให้สิ่งมีชีวิตในน้ำตาย และมลพิษอากาศทำให้เกิดโรคทางเดินหายใจ"
+            },
+            {
+                difficulty: 2,
+                topic: "2.8.1 การตัดไม้ทำลายป่า",
+                icon: "🌳",
+                question: "ข้อใดคือผลกระทบที่เกิดขึ้นโดยตรงจากการตัดไม้ทำลายป่า?",
+                options: [
+                    "ดินพังทลาย วัฏจักรน้ำเสียสมดุล และสัตว์ขาดที่อยู่อาศัย",
+                    "ระดับน้ำทะเลลดลงอย่างรวดเร็ว",
+                    "ปริมาณออกซิเจนในอากาศเพิ่มขึ้น",
+                    "ความหลากหลายทางชีวภาพเพิ่มขึ้น"
+                ],
+                answer: 0,
+                explanation: "การตัดไม้ทำลายป่าทำให้ไม่มีรากไม้ยึดหน้าดิน เกิดดินพังทลาย วัฏจักรน้ำเสียสมดุล และสัตว์ป่าขาดที่อยู่อาศัย"
+            },
+            {
+                difficulty: 2,
+                topic: "2.8.1 ภาวะโลกร้อน",
+                icon: "🧊",
+                question: "ผลกระทบใดต่อไปนี้ที่เกิดจากภาวะโลกร้อนโดยตรง?",
+                options: [
+                    "น้ำแข็งขั้วโลกละลาย ระดับน้ำทะเลสูงขึ้น และภูมิอากาศแปรปรวน",
+                    "สัตว์ผู้ล่ามีจำนวนเพิ่มขึ้นผิดปกติ",
+                    "ดินมีความอุดมสมบูรณ์มากขึ้น",
+                    "ปริมาณน้ำจืดใต้ดินเพิ่มขึ้นอย่างมาก"
+                ],
+                answer: 0,
+                explanation: "ภาวะโลกร้อนทำให้อุณหภูมิโลกสูงขึ้น ส่งผลให้น้ำแข็งขั้วโลกละลาย ระดับน้ำทะเลสูง และสภาพอากาศแปรปรวน"
+            },
+
+            // --- ระดับยาก / เชิงวิเคราะห์ (Hard: 6 ข้อ) ---
+            {
+                difficulty: 3,
+                topic: "2.7.1 วัฏจักรของน้ำ (วิเคราะห์)",
+                icon: "🌊",
+                question: "หากป่าไม้ถูกทำลายไปจำนวนมาก จะส่งผลกระทบต่อวัฏจักรของน้ำอย่างไร?",
+                options: [
+                    "การซึมของน้ำลดลง ทำให้เกิดน้ำท่วมและภัยแล้งได้ง่าย",
+                    "การระเหยของน้ำจากทะเลลดลงอย่างสิ้นเชิง",
+                    "ฝนตกสม่ำเสมอมากขึ้นตลอดทั้งปี",
+                    "น้ำจะควบแน่นเป็นก้อนเมฆไม่ได้อีกต่อไป"
+                ],
+                answer: 0,
+                explanation: "เมื่อไม่มีต้นไม้ช่วยดูดซับน้ำฝน การซึมของน้ำลงดินจะลดลง น้ำจะไหลบ่าหน้าดินอย่างเร็วจนเกิดน้ำท่วม และขาดน้ำใต้ดินทำให้แล้งง่าย"
+            },
+            {
+                difficulty: 3,
+                topic: "2.7.2 วัฏจักรของสาร (วิเคราะห์)",
+                icon: "🍄",
+                question: "หากระบบนิเวศขาด 'ผู้ย่อยสลาย' จะส่งผลต่อวัฏจักรสารอย่างไร?",
+                options: [
+                    "วัฏจักรสารจะหยุดชะงัก เพราะสารอินทรีย์ไม่ถูกคืนสู่สิ่งแวดล้อม",
+                    "พืชจะสังเคราะห์ด้วยแสงได้เร็วขึ้น",
+                    "แก๊ส CO₂ ในอากาศจะลดลงจนเป็นศูนย์",
+                    "สัตว์กินพืชจะมีอาหารเพิ่มขึ้นไม่จำกัด"
+                ],
+                answer: 0,
+                explanation: "ผู้ย่อยสลายทำหน้าที่เปลี่ยนซากสิ่งมีชีวิตให้เป็นสารอาหารกลับคืนสู่ดินและอากาศ หากขาดไปวัฏจักรสารจะหยุดลง"
+            },
+            {
+                difficulty: 3,
+                topic: "2.7.2 วัฏจักรคาร์บอน (วิเคราะห์)",
+                icon: "🌲",
+                question: "หากพืชบนโลกลดจำนวนลงอย่างมาก จะเกิดผลลัพธ์ใดในวัฏจักรคาร์บอน?",
+                options: [
+                    "คาร์บอน (CO₂) จะสะสมในบรรยากาศมากขึ้น",
+                    "คาร์บอนจะเปลี่ยนเป็นน้ำทั้งหมด",
+                    "การเผาไหม้เชื้อเพลิงฟอสซิลจะหยุดลง",
+                    "สัตว์จะหยุดหายใจปล่อยแก๊ส CO₂"
+                ],
+                answer: 0,
+                explanation: "พืชเป็นผู้ดูดซับ CO₂ หลักในระบบนิเวศ หากขาดพืช CO₂ จะไม่ถูกนำไปสังเคราะห์ด้วยแสงและจะสะสมในอากาศมากขึ้น"
+            },
+            {
+                difficulty: 3,
+                topic: "2.8.2 ผลกระทบต่อระบบนิเวศ",
+                icon: "🦉",
+                question: "ในระบบนิเวศหนึ่ง หาก 'ผู้ล่า' มีจำนวนลดลงอย่างมาก จะเกิดสิ่งใดตามมา?",
+                options: [
+                    "ผู้ถูกล่าจะมีจำนวนเพิ่มขึ้นผิดปกติ จนระบบนิเวศเสียสมดุล",
+                    "ผู้ถูกล่าจะสูญพันธุ์ตามไปด้วยทันที",
+                    "ความหลากหลายทางชีวภาพจะสูงขึ้น",
+                    "สารพิษในโซ่อาหารจะหายไปทั้งหมด"
+                ],
+                answer: 0,
+                explanation: "เมื่อไม่มีผู้ล่าคอยควบคุมประชากร ผู้ถูกล่าจะเพิ่มขึ้นผิดปกติ ทำให้แย่งอาหารกันเองและกระทบต่อผู้ผลิตในห่วงโซ่อาหาร"
+            },
+            {
+                difficulty: 3,
+                topic: "2.8.2 ผลกระทบต่อระบบนิเวศ",
+                icon: "🧬",
+                question: "ข้อใดอธิบายผลกระทบของการที่ 'ความหลากหลายทางชีวภาพลดลง' ได้ถูกต้องที่สุด?",
+                options: [
+                    "ทำให้ระบบนิเวศอ่อนแอและเสียสมดุลได้ง่าย",
+                    "ทำให้โซ่อาหารมีความแข็งแรงมากขึ้น",
+                    "ทำให้สารพิษไม่สามารถสะสมในสิ่งมีชีวิตได้",
+                    "ไม่มีผลกระทบใดๆ หากมีผู้ผลิตอยู่"
+                ],
+                answer: 0,
+                explanation: "ความหลากหลายทางชีวภาพช่วยให้ระบบนิเวศมีความยืดหยุ่น เมื่อลดลงระบบนิเวศจะอ่อนแอและฟื้นตัวได้ยาก"
+            },
+            {
+                difficulty: 3,
+                topic: "2.8.3 การอนุรักษ์ (วิเคราะห์)",
+                icon: "💚",
+                question: "การกระทำใดต่อไปนี้ช่วยลดภาวะโลกร้อนได้อย่างยั่งยืนที่สุด?",
+                options: [
+                    "ปลูกป่า ใช้พลังงานทดแทน และประหยัดน้ำ-ไฟฟ้า",
+                    "เพิ่มการผลิตเชื้อเพลิงฟอสซิลให้มากขึ้น",
+                    "ใช้ถุงพลาสติกแบบครั้งเดียวทิ้งเพื่อความสะดวก",
+                    "กำจัดผู้ย่อยสลายเพื่อลดแก๊สในอากาศ"
+                ],
+                answer: 0,
+                explanation: "การปลูกป่าช่วยดูดซับ CO₂ และการใช้พลังงานทดแทนรวมถึงการประหยัดพลังงานช่วยลดการปล่อยแก๊สเรือนกระจกได้อย่างมีประสิทธิภาพ"
+            }
+        ];
+
+        // ============================================================
+        // 2. Game State Variables
+        // ============================================================
+        let quizQueue = [];
+        let currentIndex = 0;
+        let score = 0;
+        let bonusScore = 0;
+        let correctCount = 0;
+        let streak = 0;
+        let totalTimeUsed = 0;
+        let timeLeft = 60;
+        let timerInterval = null;
+        let isAnswered = false;
+        let userAnswersLog = [];
+        let soundEnabled = true;
+        let cameraStream = null;
+        let isCameraOn = false;
+
+        // ============================================================
+        // 3. Sound Effects (Tone.js)
+        // ============================================================
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth().toDestination();
+                if (type === 'correct') {
+                    synth.triggerAttackRelease("C5", "8n");
+                    setTimeout(() => synth.triggerAttackRelease("E5", "8n"), 100);
+                    setTimeout(() => synth.triggerAttackRelease("G5", "4n"), 200);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("E3", "8n");
+                    setTimeout(() => synth.triggerAttackRelease("C3", "4n"), 120);
+                } else if (type === 'click') {
+                    synth.triggerAttackRelease("G4", "16n");
+                }
+            } catch (e) {
+                console.warn("Audio error:", e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('toggle-sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        // ============================================================
+        // 4. AR Camera Integration
+        // ============================================================
+        async function toggleCamera() {
+            const video = document.getElementById('camera-feed');
+            const label = document.getElementById('toggle-cam-label');
+            const statusText = document.getElementById('cam-status-text');
+            const statusDot = document.getElementById('cam-status-dot');
+
+            if (isCameraOn) {
+                if (cameraStream) {
+                    cameraStream.getTracks().forEach(track => track.stop());
+                }
+                video.srcObject = null;
+                isCameraOn = false;
+                label.textContent = "เปิดกล้อง AR";
+                statusText.textContent = "AR Sim Mode";
+                statusDot.className = "relative inline-flex rounded-full h-3 w-3 bg-emerald-500";
+                return;
+            }
+
+            try {
+                const constraints = {
+                    video: { facingMode: "environment" },
+                    audio: false
+                };
+                cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = cameraStream;
+                isCameraOn = true;
+                label.textContent = "ปิดกล้อง AR";
+                statusText.textContent = "AR Live Camera";
+                statusDot.className = "relative inline-flex rounded-full h-3 w-3 bg-rose-500";
+            } catch (err) {
+                isCameraOn = false;
+                statusText.textContent = "AR Sim Mode";
+                alertBoxFallback("ไม่สามารถเปิดกล้องได้ (อาจไม่อนุญาตหรืออุปกรณ์ไม่มีกล้อง) ระบบจะใช้พื้นหลัง AR จำลองแทนครับ");
+            }
+        }
+
+        function alertBoxFallback(msg) {
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-6 left-1/2 -translate-x-1/2 ar-glass px-5 py-3 rounded-2xl text-sm text-amber-200 border border-amber-400/40 z-50 text-center max-w-sm shadow-xl";
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        // ============================================================
+        // 5. Shuffle Utilities (สลับข้อสอบในแต่ละระดับ & สลับตัวเลือก)
+        // ============================================================
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function buildShuffledQuiz() {
+            const easy = shuffleArray(questionBank.filter(q => q.difficulty === 1));
+            const medium = shuffleArray(questionBank.filter(q => q.difficulty === 2));
+            const hard = shuffleArray(questionBank.filter(q => q.difficulty === 3));
+            const ordered = [...easy, ...medium, ...hard];
+
+            return ordered.map(q => {
+                const optionsWithFlag = q.options.map((text, idx) => ({
+                    text,
+                    isCorrect: idx === q.answer
+                }));
+                const shuffledOpts = shuffleArray(optionsWithFlag);
+                return {
+                    ...q,
+                    shuffledOptions: shuffledOpts,
+                    correctIndex: shuffledOpts.findIndex(o => o.isCorrect)
+                };
+            });
+        }
+
+        // ============================================================
+        // 6. Game Flow Logic
+        // ============================================================
+        function startGame() {
+            playSound('click');
+            quizQueue = buildShuffledQuiz();
+            currentIndex = 0;
+            score = 0;
+            bonusScore = 0;
+            correctCount = 0;
+            streak = 0;
+            totalTimeUsed = 0;
+            userAnswersLog = [];
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            isAnswered = false;
+            clearInterval(timerInterval);
+            timeLeft = 60;
+            updateTimerUI();
+
+            const q = quizQueue[currentIndex];
+
+            // Update HUD
+            document.getElementById('current-q-num').textContent = currentIndex + 1;
+            document.getElementById('score-display').textContent = score.toLocaleString();
+            document.getElementById('progress-bar').style.width = `${((currentIndex + 1) / quizQueue.length) * 100}%`;
+
+            // Difficulty Badge
+            const diffBadge = document.getElementById('difficulty-badge');
+            if (q.difficulty === 1) {
+                diffBadge.textContent = "⭐ ระดับง่าย";
+                diffBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+            } else if (q.difficulty === 2) {
+                diffBadge.textContent = "⭐⭐ ระดับปานกลาง";
+                diffBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30";
+            } else {
+                diffBadge.textContent = "⭐⭐⭐ ระดับยาก / วิเคราะห์";
+                diffBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/30";
+            }
+
+            // Streak Badge
+            const streakBadge = document.getElementById('streak-badge');
+            if (streak >= 2) {
+                streakBadge.classList.remove('hidden');
+                streakBadge.classList.add('flex');
+                document.getElementById('streak-count').textContent = `${streak}x`;
+            } else {
+                streakBadge.classList.add('hidden');
+                streakBadge.classList.remove('flex');
+            }
+
+            // Question Content
+            document.getElementById('topic-tag').textContent = q.topic;
+            document.getElementById('question-ar-icon').textContent = q.icon;
+            document.getElementById('question-text').textContent = q.question;
+
+            // Hide Feedback & Next Button
+            document.getElementById('feedback-box').classList.add('hidden');
+            document.getElementById('next-btn-container').classList.add('hidden');
+
+            // Render Options
+            const optContainer = document.getElementById('options-container');
+            optContainer.innerHTML = '';
+            const choiceLabels = ['ก', 'ข', 'ค', 'ง'];
+
+            q.shuffledOptions.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn ar-glass-light hover:bg-white/20 text-left p-4 rounded-2xl flex items-start gap-3 cursor-pointer border border-white/20";
+                btn.innerHTML = `
+                    <span class="flex-shrink-0 w-7 h-7 rounded-full bg-white/15 flex items-center justify-center font-bold text-sm text-sky-200">${choiceLabels[idx]}</span>
+                    <span class="text-sm sm:text-base text-white leading-snug pt-0.5">${opt.text}</span>
+                `;
+                btn.onclick = () => selectAnswer(idx, btn);
+                optContainer.appendChild(btn);
+            });
+
+            // Start 60s Timer
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerUI();
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeout();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const display = document.getElementById('timer-display');
+            display.textContent = timeLeft;
+            if (timeLeft <= 10) {
+                display.classList.add('timer-low');
+            } else {
+                display.classList.remove('timer-low');
+            }
+        }
+
+        function handleTimeout() {
+            if (isAnswered) return;
+            isAnswered = true;
+            totalTimeUsed += 60;
+            streak = 0;
+            playSound('wrong');
+
+            const q = quizQueue[currentIndex];
+            const buttons = document.getElementById('options-container').querySelectorAll('button');
+            buttons.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-white/20');
+                if (idx === q.correctIndex) {
+                    btn.className = "option-btn p-4 rounded-2xl flex items-start gap-3 border-2 border-emerald-400 bg-emerald-500/30 text-left";
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            userAnswersLog.push({
+                question: q.question,
+                selected: "หมดเวลา (ไม่ได้ตอบ)",
+                correctText: q.shuffledOptions[q.correctIndex].text,
+                isCorrect: false,
+                explanation: q.explanation
+            });
+
+            showFeedback(false, 0, 0, "⏰ หมดเวลาแล้ว!", q.explanation);
+        }
+
+        function selectAnswer(selectedIndex, clickedBtn) {
+            if (isAnswered) return;
+            isAnswered = true;
+            clearInterval(timerInterval);
+
+            const timeSpent = 60 - timeLeft;
+            totalTimeUsed += timeSpent;
+
+            const q = quizQueue[currentIndex];
+            const isCorrect = selectedIndex === q.correctIndex;
+            const buttons = document.getElementById('options-container').querySelectorAll('button');
+
+            buttons.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-white/20');
+                if (idx === q.correctIndex) {
+                    btn.className = "option-btn p-4 rounded-2xl flex items-start gap-3 border-2 border-emerald-400 bg-emerald-500/35 text-left";
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.className = "option-btn p-4 rounded-2xl flex items-start gap-3 border-2 border-rose-400 bg-rose-500/35 text-left";
+                } else {
+                    btn.classList.add('opacity-45');
+                }
+            });
+
+            let basePoints = 0;
+            let earnedBonus = 0;
+
+            if (isCorrect) {
+                playSound('correct');
+                correctCount++;
+                streak++;
+                basePoints = 100;
+                // โบนัสความเร็ว (เหลือวินาทีละ 2 คะแนน) + โบนัส Streak
+                const speedBonus = timeLeft * 2;
+                const streakBonus = streak >= 2 ? (streak - 1) * 20 : 0;
+                earnedBonus = speedBonus + streakBonus;
+
+                score += (basePoints + earnedBonus);
+                bonusScore += earnedBonus;
+
+                document.getElementById('score-display').textContent = score.toLocaleString();
+                showFeedback(true, basePoints, earnedBonus, `🎉 ถูกต้อง! ${streak >= 2 ? `(Combo ${streak}x!)` : ''}`, q.explanation);
+            } else {
+                playSound('wrong');
+                streak = 0;
+                showFeedback(false, 0, 0, "❌ คำตอบยังไม่ถูกต้อง", q.explanation);
+            }
+
+            userAnswersLog.push({
+                question: q.question,
+                selected: q.shuffledOptions[selectedIndex].text,
+                correctText: q.shuffledOptions[q.correctIndex].text,
+                isCorrect,
+                explanation: q.explanation
+            });
+        }
+
+        function showFeedback(isCorrect, basePts, bonusPts, title, explanation) {
+            const box = document.getElementById('feedback-box');
+            const titleEl = document.getElementById('feedback-title');
+            const ptsEl = document.getElementById('feedback-points');
+            const expEl = document.getElementById('feedback-explanation');
+
+            box.classList.remove('hidden');
+            titleEl.textContent = title;
+            expEl.textContent = explanation;
+
+            if (isCorrect) {
+                box.className = "rounded-2xl p-4 border border-emerald-400/50 bg-emerald-500/20 text-sm sm:text-base space-y-1";
+                titleEl.className = "text-emerald-300";
+                ptsEl.textContent = `+${basePts} (โบนัส +${bonusPts})`;
+            } else {
+                box.className = "rounded-2xl p-4 border border-rose-400/50 bg-rose-500/20 text-sm sm:text-base space-y-1";
+                titleEl.className = "text-rose-300";
+                ptsEl.textContent = "+0 คะแนน";
+            }
+
+            const nextBtnContainer = document.getElementById('next-btn-container');
+            nextBtnContainer.classList.remove('hidden');
+            nextBtnContainer.querySelector('button').textContent = currentIndex === quizQueue.length - 1 ? "📊 ดูสรุปผลคะแนน" : "ข้อถัดไป ➜";
+        }
+
+        function nextQuestion() {
+            playSound('click');
+            currentIndex++;
+            if (currentIndex < quizQueue.length) {
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+
+            const accuracy = Math.round((correctCount / quizQueue.length) * 100);
+            const mins = String(Math.floor(totalTimeUsed / 60)).padStart(2, '0');
+            const secs = String(totalTimeUsed % 60).padStart(2, '0');
+
+            document.getElementById('final-total-score').textContent = score.toLocaleString();
+            document.getElementById('final-correct').textContent = correctCount;
+            document.getElementById('final-bonus-score').textContent = `+${bonusScore.toLocaleString()}`;
+            document.getElementById('final-time-used').textContent = `${mins}:${secs}`;
+            document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+
+            setTimeout(() => {
+                document.getElementById('final-accuracy-bar').style.width = `${accuracy}%`;
+            }, 150);
+
+            const emoji = document.getElementById('result-emoji');
+            const rank = document.getElementById('result-rank');
+
+            if (accuracy >= 85) {
+                emoji.textContent = "🏆";
+                rank.textContent = "สุดยอดอัจฉริยะ! ผู้พิทักษ์วัฏจักรธรรมชาติ";
+            } else if (accuracy >= 65) {
+                emoji.textContent = "🌟";
+                rank.textContent = "ยอดเยี่ยมมาก! เข้าใจระบบนิเวศเป็นอย่างดี";
+            } else if (accuracy >= 45) {
+                emoji.textContent = "👍";
+                rank.textContent = "ทำได้ดี! ทบทวนอีกนิดคะแนนเต็มแน่นอน";
+            } else {
+                emoji.textContent = "💪";
+                rank.textContent = "สู้ๆ นะครับ ลองทบทวนใบสรุปแล้วสอบใหม่อีกครั้ง!";
+            }
+
+            // Populate Review Modal
+            const reviewList = document.getElementById('review-list');
+            reviewList.innerHTML = '';
+            userAnswersLog.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = `p-3.5 rounded-2xl border ${item.isCorrect ? 'border-emerald-400/30 bg-emerald-500/10' : 'border-rose-400/30 bg-rose-500/10'}`;
+                div.innerHTML = `
+                    <div class="font-semibold text-white mb-1">ข้อ ${idx + 1}: ${item.question}</div>
+                    <div class="text-xs ${item.isCorrect ? 'text-emerald-300' : 'text-rose-300'}">คำตอบของคุณ: ${item.selected} ${item.isCorrect ? '✅' : '❌'}</div>
+                    ${!item.isCorrect ? `<div class="text-xs text-emerald-300 mt-0.5">เฉลย: ${item.correctText}</div>` : ''}
+                    <div class="text-xs text-slate-300 mt-1 font-light">💡 ${item.explanation}</div>
+                `;
+                reviewList.appendChild(div);
+            });
+        }
+
+        function toggleReviewModal(show) {
+            playSound('click');
+            const modal = document.getElementById('review-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
